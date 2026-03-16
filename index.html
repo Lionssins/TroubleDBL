@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Support - Ticket Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal relative">
+
+    <div id="loginScreen" class="fixed inset-0 bg-gray-900 flex items-center justify-center z-[100]">
+        <div class="bg-white p-8 rounded-lg shadow-xl w-96 text-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-2"><i class="fas fa-headset mr-2 text-blue-600"></i>SupportDesk Pro</h2>
+            <p class="text-gray-500 text-sm mb-6">Silakan login untuk melanjutkan</p>
+            <form id="loginForm">
+                <input type="hidden" name="action" value="login">
+                <div class="mb-4 text-left">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Username</label>
+                    <input type="text" name="username" class="w-full border border-gray-300 rounded py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-6 text-left">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Password</label>
+                    <input type="password" name="password" class="w-full border border-gray-300 rounded py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded shadow transition duration-200">
+                    Masuk
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashboardMain" class="hidden">
+        <nav class="bg-gray-800 p-4 shadow-lg">
+            <div class="container mx-auto flex justify-between items-center">
+                <div class="text-white font-bold text-xl flex items-center">
+                    <i class="fas fa-headset mr-2"></i> SupportDesk Pro
+                </div>
+                <div class="flex items-center text-white">
+                    <span class="mr-4 text-sm">Halo, <span class="font-bold" id="lblUserName">User</span> (<span id="lblUserRole" class="text-blue-300 capitalize">Role</span>)</span>
+                    <button id="btnLogout" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm transition"><i class="fas fa-sign-out-alt"></i> Keluar</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container mx-auto mt-8 px-4 flex flex-col md:flex-row gap-6">
+            <aside class="w-full md:w-1/5 hidden md:block">
+                <div class="bg-white rounded-lg shadow p-4 sticky top-4">
+                    <ul class="space-y-3 text-sm text-gray-600" id="sidebarMenu">
+                        <li><a href="#" class="flex items-center text-blue-600 font-bold"><i class="fas fa-tachometer-alt w-6"></i> Dashboard</a></li>
+                        <li id="menuTiket"><a href="#" class="flex items-center hover:text-blue-600"><i class="fas fa-ticket-alt w-6"></i> <span id="lblMenuTiket">Semua Tiket</span></a></li>
+                        <li class="admin-only"><a href="#" class="flex items-center hover:text-blue-600"><i class="fas fa-user-cog w-6"></i> Teknisi</a></li>
+                        <li class="admin-only"><a href="#" class="flex items-center hover:text-blue-600"><i class="fas fa-users w-6"></i> Users</a></li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="w-full md:w-4/5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-lg shadow border-l-4 border-blue-500">
+                        <h3 class="text-gray-500 text-sm">Total Tiket</h3><p class="text-2xl font-bold text-gray-800" id="countTotal">-</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
+                        <h3 class="text-gray-500 text-sm">Open (Menunggu)</h3><p class="text-2xl font-bold text-gray-800" id="countOpen">-</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500">
+                        <h3 class="text-gray-500 text-sm">In Progress</h3><p class="text-2xl font-bold text-gray-800" id="countProgress">-</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow border-l-4 border-green-500">
+                        <h3 class="text-gray-500 text-sm">Resolved</h3><p class="text-2xl font-bold text-gray-800" id="countResolved">-</p>
+                    </div>
+                </div>
+
+                <div id="chartSection" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 admin-only">
+                    <div class="bg-white rounded-lg shadow p-4 col-span-1">
+                        <h2 class="text-md font-bold text-gray-800 border-b pb-2 mb-4">Status Tiket</h2>
+                        <div class="relative h-48 w-full"><canvas id="statusChart"></canvas></div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-4 col-span-1 md:col-span-2">
+                        <h2 class="text-md font-bold text-gray-800 border-b pb-2 mb-4">Tren Tiket Mingguan</h2>
+                        <div class="relative h-48 w-full"><canvas id="trendChart"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow overflow-hidden mb-8">
+                    <div class="px-6 py-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-center bg-gray-50 gap-4">
+                        <div class="flex items-center">
+                            <h2 class="text-lg font-bold text-gray-800 mr-4" id="tableTitle">Daftar Tiket</h2>
+                            <button id="btnRefresh" class="text-gray-500 hover:text-blue-500 transition"><i class="fas fa-sync-alt"></i></button>
+                        </div>
+                        <div class="flex items-center gap-3 w-full md:w-auto">
+                            <div class="relative w-full md:w-64">
+                                <input type="text" id="searchInput" class="shadow-sm border border-gray-300 rounded-full w-full py-2 px-3 pl-10 text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Cari tiket...">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><i class="fas fa-search text-gray-400"></i></div>
+                            </div>
+                            <button id="btnOpenModal" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full text-sm font-semibold shadow transition whitespace-nowrap">
+                                <i class="fas fa-plus mr-1"></i> Buat Tiket
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse" id="ticketTable">
+                            <thead>
+                                <tr class="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider">
+                                    <th class="py-3 px-6">ID</th>
+                                    <th class="py-3 px-6">Judul Kendala</th>
+                                    <th class="py-3 px-6">Pelapor</th>
+                                    <th class="py-3 px-6">Teknisi</th>
+                                    <th class="py-3 px-6">Status</th>
+                                    <th class="py-3 px-6 text-center admin-only">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-gray-600 text-sm" id="ticketTableBody">
+                                <tr><td colspan="6" class="py-8 text-center text-gray-500"><i class="fas fa-spinner fa-spin text-2xl mb-2"></i><p>Memuat data...</p></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="ticketModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4 overflow-hidden">
+            <div class="bg-gray-800 px-6 py-4 flex justify-between items-center text-white">
+                <h3 class="font-bold text-lg"><i class="fas fa-ticket-alt mr-2"></i>Buat Tiket Baru</h3>
+                <button type="button" class="closeCreateModal text-gray-300 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="px-6 py-4">
+                <form id="createTicketForm">
+                    <input type="hidden" name="action" value="create"> 
+                    <input type="hidden" name="pelapor" id="inputPelapor"> <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Judul / Ringkasan Kendala <span class="text-red-500">*</span></label>
+                        <input class="shadow-sm border border-gray-300 rounded w-full py-2 px-3" name="judul" type="text" required>
+                    </div>
+                    <div class="flex gap-4 mb-4">
+                        <div class="w-1/2">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Kategori</label>
+                            <select class="shadow-sm border rounded w-full py-2 px-3" name="kategori" required>
+                                <option value="" disabled selected>Pilih...</option>
+                                <option value="Hardware">Hardware</option><option value="Software">Software</option><option value="Network">Jaringan</option>
+                            </select>
+                        </div>
+                        <div class="w-1/2">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Urgensi</label>
+                            <select class="shadow-sm border rounded w-full py-2 px-3" name="urgensi" required>
+                                <option value="" disabled selected>Pilih...</option>
+                                <option value="low">Low</option><option value="medium">Medium</option>
+                                <option value="high">High</option><option value="critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Deskripsi Detail <span class="text-red-500">*</span></label>
+                        <textarea class="shadow-sm border rounded w-full py-2 px-3" name="deskripsi" rows="3" required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="bg-gray-50 px-6 py-4 flex justify-end items-center border-t">
+                <button type="button" class="closeCreateModal text-gray-600 bg-white border font-semibold py-2 px-4 rounded mr-2">Batal</button>
+                <button type="submit" form="createTicketForm" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow">Kirim Tiket</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="updateModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 overflow-hidden">
+            <div class="bg-blue-600 px-6 py-4 flex justify-between items-center text-white">
+                <h3 class="font-bold text-lg"><i class="fas fa-edit mr-2"></i>Update Tiket Teknisi</h3>
+                <button type="button" class="closeUpdateModal text-blue-200 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="px-6 py-4 bg-gray-50">
+                <p class="text-sm text-gray-500 mb-1">ID: <strong id="lblUpdateId" class="text-gray-800"></strong></p>
+                <p class="text-sm text-gray-500 mb-4">Kendala: <strong id="lblUpdateJudul" class="text-gray-800"></strong></p>
+                
+                <form id="updateTicketForm">
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="idTiket" id="inputIdTiket">
+                    
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Status Penanganan</label>
+                        <select class="shadow-sm border rounded w-full py-2 px-3" name="status" id="inputStatus" required>
+                            <option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Nama Teknisi (PIC)</label>
+                        <input class="shadow-sm border rounded w-full py-2 px-3" name="teknisi" id="inputTeknisi" type="text" required>
+                    </div>
+                </form>
+            </div>
+            <div class="bg-white px-6 py-4 flex justify-end items-center border-t">
+                <button type="button" class="closeUpdateModal text-gray-600 bg-white border font-semibold py-2 px-4 rounded mr-2">Batal</button>
+                <button type="submit" form="updateTicketForm" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 🔥 GANTI URL INI DENGAN URL WEB APP GOOGLE SCRIPT ANDA 🔥
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbwaIHVKoPTlUUhZflVFNIqM1VeU0Kp0TCHcYmzRcwTD-DPalFxNqTYLMr9k6C4Aadp8/exec'; 
+
+        // Data Sesi Pengguna
+        let currentUser = null;
+
+        // --- Inisialisasi Chart ---
+        const ctxStatus = document.getElementById('statusChart').getContext('2d');
+        let statusChart = new Chart(ctxStatus, { type: 'doughnut', data: { labels: ['Open', 'In Progress', 'Resolved'], datasets: [{ data: [0,0,0], backgroundColor: ['#ef4444', '#eab308', '#22c55e'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '70%' }});
+        const ctxTrend = document.getElementById('trendChart').getContext('2d');
+        new Chart(ctxTrend, { type: 'bar', data: { labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], datasets: [{ label: 'Tiket Masuk', data: [2, 5, 3, 8, 4, 1, 0], backgroundColor: '#3b82f6', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }});
+
+        function getStatusBadge(status) {
+            const s = status.toLowerCase();
+            if(s === 'resolved' || s === 'closed') return '<span class="bg-green-500 text-white py-1 px-3 rounded-full text-xs font-bold">Resolved</span>';
+            if(s === 'in progress') return '<span class="bg-yellow-100 text-yellow-700 py-1 px-3 rounded-full text-xs font-bold">In Progress</span>';
+            return '<span class="bg-red-100 text-red-700 py-1 px-3 rounded-full text-xs font-bold">Open</span>';
+        }
+
+        // --- CEK SESI LOGIN SAAT WEB DIBUKA ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = sessionStorage.getItem('supportDeskUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showDashboard();
+            }
+        });
+
+        // --- LOGIKA LOGIN FORM ---
+        const formLogin = document.getElementById('loginForm');
+        formLogin.addEventListener('submit', e => {
+            e.preventDefault();
+            const btn = formLogin.querySelector('button');
+            const originBtn = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memeriksa...';
+            btn.disabled = true;
+
+            fetch(scriptURL, { method: 'POST', body: new FormData(formLogin) })
+                .then(res => res.json())
+                .then(res => {
+                    if (res.result === 'success') {
+                        currentUser = res.user;
+                        sessionStorage.setItem('supportDeskUser', JSON.stringify(currentUser));
+                        showDashboard();
+                    } else { alert(res.message); }
+                }).catch(err => alert("Gagal terhubung ke server."))
+                .finally(() => { btn.innerHTML = originBtn; btn.disabled = false; });
+        });
+
+        // --- MENGATUR TAMPILAN BERDASARKAN ROLE ---
+        function showDashboard() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('dashboardMain').classList.remove('hidden');
+            
+            // Tampilkan identitas
+            document.getElementById('lblUserName').innerText = currentUser.nama;
+            document.getElementById('lblUserRole').innerText = currentUser.role;
+            document.getElementById('inputPelapor').value = currentUser.nama; // Isi otomatis form create
+
+            const isAdmin = (currentUser.role === 'admin' || currentUser.role === 'teknisi');
+            
+            // Sembunyikan elemen 'admin-only' jika login sebagai user biasa
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.style.display = isAdmin ? '' : 'none';
+            });
+
+            if(!isAdmin) {
+                document.getElementById('lblMenuTiket').innerText = "Tiket Saya";
+                document.getElementById('tableTitle').innerText = "Tiket Saya";
+            }
+
+            loadTickets();
+        }
+
+        // --- LOGOUT ---
+        document.getElementById('btnLogout').addEventListener('click', () => {
+            sessionStorage.removeItem('supportDeskUser');
+            location.reload(); // Refresh halaman kembali ke form login
+        });
+
+        // --- BACA DATA (GET) & FILTER SESUAI ROLE ---
+        function loadTickets() {
+            const tableBody = document.getElementById('ticketTableBody');
+            tableBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-500"><i class="fas fa-spinner fa-spin text-2xl mb-2"></i><p>Memuat data...</p></td></tr>';
+            
+            fetch(scriptURL).then(res => res.json()).then(data => {
+                tableBody.innerHTML = ''; 
+                let openCount = 0, progressCount = 0, resolvedCount = 0;
+                const isAdmin = (currentUser.role === 'admin' || currentUser.role === 'teknisi');
+
+                data.reverse().forEach(row => {
+                    if(!row.ID_Tiket) return; 
+
+                    // FILTER: Jika role user, hanya tampilkan tiket miliknya
+                    if (!isAdmin && row.Pelapor !== currentUser.nama) return;
+
+                    const stat = row.Status.toLowerCase();
+                    if(stat === 'open') openCount++;
+                    else if(stat === 'in progress') progressCount++;
+                    else if(stat === 'resolved' || stat === 'closed') resolvedCount++;
+
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b hover:bg-blue-50 transition";
+                    
+                    let actionHtml = '';
+                    if (isAdmin) {
+                        actionHtml = `<td class="py-3 px-6 text-center admin-only">
+                            <button onclick="openUpdateModal('${row.ID_Tiket}', '${row.Judul_Kendala}', '${row.Status}', '${row.Teknisi_PIC}')" 
+                                class="bg-blue-100 text-blue-600 hover:bg-blue-600 hover:text-white px-3 py-1 rounded text-xs font-bold transition">
+                                <i class="fas fa-edit mr-1"></i> Update
+                            </button>
+                        </td>`;
+                    }
+
+                    tr.innerHTML = `
+                        <td class="py-3 px-6 font-bold text-blue-600">${row.ID_Tiket}</td>
+                        <td class="py-3 px-6">${row.Judul_Kendala}</td>
+                        <td class="py-3 px-6">${row.Pelapor}</td>
+                        <td class="py-3 px-6 text-gray-500 font-semibold">${row.Teknisi_PIC || '-'}</td>
+                        <td class="py-3 px-6">${getStatusBadge(row.Status)}</td>
+                        ${actionHtml}
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+                if(tableBody.innerHTML === '') {
+                    tableBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-500">Belum ada data tiket.</td></tr>';
+                }
+
+                // Update angka Dashboard
+                document.getElementById('countTotal').innerText = openCount + progressCount + resolvedCount;
+                document.getElementById('countOpen').innerText = openCount;
+                document.getElementById('countProgress').innerText = progressCount;
+                document.getElementById('countResolved').innerText = resolvedCount;
+                
+                if(isAdmin) {
+                    statusChart.data.datasets[0].data = [openCount, progressCount, resolvedCount];
+                    statusChart.update();
+                }
+            }).catch(err => {
+                tableBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-red-500">Gagal memuat data dari database.</td></tr>';
+            });
+        }
+
+        document.getElementById('btnRefresh').addEventListener('click', loadTickets);
+
+        // --- LIVE SEARCH ---
+        document.getElementById('searchInput').addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            document.querySelectorAll('#ticketTableBody tr').forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(searchTerm) ? '' : 'none';
+            });
+        });
+
+        // --- LOGIKA MODAL CREATE ---
+        const modalCreate = document.getElementById('ticketModal');
+        document.getElementById('btnOpenModal').addEventListener('click', () => modalCreate.classList.remove('hidden'));
+        document.querySelectorAll('.closeCreateModal').forEach(btn => btn.addEventListener('click', () => modalCreate.classList.add('hidden')));
+
+        const formCreate = document.getElementById('createTicketForm');
+        formCreate.addEventListener('submit', e => {
+            e.preventDefault();
+            const btnSubmit = formCreate.querySelector('button[type="submit"]');
+            const originTxt = btnSubmit.innerHTML;
+            btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            btnSubmit.disabled = true;
+
+            fetch(scriptURL, { method: 'POST', body: new FormData(formCreate) })
+                .then(res => res.json())
+                .then(res => {
+                    alert('Tiket dibuat: ' + res.idTiket);
+                    formCreate.reset();
+                    modalCreate.classList.add('hidden');
+                    loadTickets();
+                }).finally(() => { btnSubmit.innerHTML = originTxt; btnSubmit.disabled = false; });
+        });
+
+        // --- LOGIKA MODAL UPDATE ---
+        const modalUpdate = document.getElementById('updateModal');
+        document.querySelectorAll('.closeUpdateModal').forEach(btn => btn.addEventListener('click', () => modalUpdate.classList.add('hidden')));
+
+        window.openUpdateModal = function(id, judul, status, teknisi) {
+            document.getElementById('lblUpdateId').innerText = id;
+            document.getElementById('lblUpdateJudul').innerText = judul;
+            document.getElementById('inputIdTiket').value = id;
+            document.getElementById('inputStatus').value = status;
+            
+            // Default isikan nama teknisi yang sedang login jika belum ada
+            if (teknisi === "Belum Ditugaskan" || teknisi === "" || teknisi === "-") {
+                document.getElementById('inputTeknisi').value = currentUser.nama;
+            } else {
+                document.getElementById('inputTeknisi').value = teknisi;
+            }
+            modalUpdate.classList.remove('hidden');
+        };
+
+        const formUpdate = document.getElementById('updateTicketForm');
+        formUpdate.addEventListener('submit', e => {
+            e.preventDefault();
+            const btnSubmit = formUpdate.querySelector('button[type="submit"]');
+            const originTxt = btnSubmit.innerHTML;
+            btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+            btnSubmit.disabled = true;
+
+            fetch(scriptURL, { method: 'POST', body: new FormData(formUpdate) })
+                .then(res => res.json())
+                .then(res => {
+                    if(res.result === 'success') {
+                        modalUpdate.classList.add('hidden');
+                        loadTickets(); 
+                    } else { alert('Gagal update: ' + res.message); }
+                }).finally(() => { btnSubmit.innerHTML = originTxt; btnSubmit.disabled = false; });
+        });
+    </script>
+</body>
+</html>
